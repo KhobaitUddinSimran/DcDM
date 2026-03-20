@@ -9,24 +9,30 @@ import android.os.Build
 import android.os.IBinder
 import android.util.Log
 import androidx.annotation.RequiresApi
-import com.example.deepfakecalldetector.AudioRequest
-import com.example.deepfakecalldetector.DeepfakeApiService
-import com.example.deepfakecalldetector.DeepfakeResponse
 import com.example.deepfakecalldetector.R
-import retrofit2.Call
-import retrofit2.Callback
-import retrofit2.Response
-import retrofit2.Retrofit
-import retrofit2.converter.gson.GsonConverterFactory
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
 
+/**
+ * Foreground Service for recording and analyzing audio during calls.
+ * Uses proper lifecycle management for coroutines to prevent memory leaks.
+ */
 class AudioRecordingService : Service() {
 
-    private val retrofit = Retrofit.Builder()
-        .baseUrl("https://your-api-url.com/") // Replace with your API base URL
-        .addConverterFactory(GsonConverterFactory.create())
-        .build()
+    companion object {
+        private const val TAG = "AudioRecordingService"
+        const val ACTION_DEEPFAKE_DETECTED = "com.example.deepfakecalldetector.DEEPFAKE_DETECTED"
+        const val ACTION_ANALYSIS_STARTED = "com.example.deepfakecalldetector.ANALYSIS_STARTED"
+    }
 
-    private val deepfakeApiService = retrofit.create(DeepfakeApiService::class.java)
+    // Service-scoped CoroutineScope - cancelled when service is destroyed
+    private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    
+    private var audioRecorder: AudioRecorder? = null
+    private var audioProcessor: AudioProcessor? = null
+    private var phoneNumber: String = "Unknown"
 
     override fun onCreate() {
         super.onCreate()
@@ -34,52 +40,78 @@ class AudioRecordingService : Service() {
             createNotificationChannel()
         }
         startForeground(1, createNotification())
-        Log.d("AudioRecordingService", "Service started")
+        Log.d(TAG, "Service created")
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        // Here you would start recording the audio and send it to the server
-        Log.d("AudioRecordingService", "Recording started")
+        phoneNumber = intent?.getStringExtra("phone_number") ?: "Unknown"
+        Log.d(TAG, "Recording started for: $phoneNumber")
+        
+        // Broadcast that analysis has started
+        broadcastAnalysisStarted()
 
-        // Example: Replace with actual audio recording logic
-        val audioData = ByteArray(1024) // Placeholder for actual audio data
-
-        // Send audio data to the deepfake detection API
-        sendAudioForDeepfakeDetection(audioData)
+        startAudioRecording()
 
         return START_STICKY
     }
+    
+    private fun broadcastAnalysisStarted() {
+        val intent = Intent(ACTION_ANALYSIS_STARTED).apply {
+            putExtra("phoneNumber", phoneNumber)
+            setPackage(packageName)
+        }
+        sendBroadcast(intent)
+        Log.d(TAG, "Broadcast sent: Analysis started for $phoneNumber")
+    }
 
-    private fun sendAudioForDeepfakeDetection(audioData: ByteArray) {
-        val audioRequest = AudioRequest(audioData)
+    private fun startAudioRecording() {
+        // Pass service scope to AudioProcessor for lifecycle management
+        audioProcessor = AudioProcessor(
+            context = applicationContext, 
+            phoneNumber = phoneNumber,
+            onResult = { isDeepfake ->
+                Log.d(TAG, "Deepfake detection result: $isDeepfake")
+                broadcastDeepfakeResult(isDeepfake)
+            },
+            externalScope = serviceScope
+        )
 
-        deepfakeApiService.detectDeepfake(audioRequest).enqueue(object : Callback<DeepfakeResponse> {
-            override fun onResponse(call: Call<DeepfakeResponse>, response: Response<DeepfakeResponse>) {
-                if (response.isSuccessful) {
-                    val deepfakeResponse = response.body()
-                    if (deepfakeResponse != null) {
-                        if (deepfakeResponse.isDeepfake) {
-                            Log.d("AudioRecordingService", "Deepfake detected!")
-                            // Handle deepfake detected scenario (e.g., notify user)
-                        } else {
-                            Log.d("AudioRecordingService", "Audio is not a deepfake.")
-                        }
-                    }
-                } else {
-                    Log.e("AudioRecordingService", "Error: ${response.errorBody()}")
-                }
-            }
+        // Pass service scope to AudioRecorder for lifecycle management
+        audioRecorder = AudioRecorder(
+            context = applicationContext,
+            onAudioData = { audioData ->
+                audioProcessor?.processAudioData(audioData)
+            },
+            externalScope = serviceScope
+        )
+        audioRecorder?.startRecording()
+    }
 
-            override fun onFailure(call: Call<DeepfakeResponse>, t: Throwable) {
-                Log.e("AudioRecordingService", "API call failed: ${t.message}")
-            }
-        })
+    private fun broadcastDeepfakeResult(isDeepfake: Boolean) {
+        val intent = Intent(ACTION_DEEPFAKE_DETECTED).apply {
+            putExtra("isDeepfake", isDeepfake)
+            putExtra("phoneNumber", phoneNumber)
+            setPackage(packageName) // Explicit broadcast for security
+        }
+        sendBroadcast(intent)
+        Log.d(TAG, "Broadcast sent: isDeepfake=$isDeepfake")
     }
 
     override fun onDestroy() {
         super.onDestroy()
-        // Stop recording and release resources
-        Log.d("AudioRecordingService", "Recording stopped")
+        
+        // Stop recording first
+        audioRecorder?.stopRecording()
+        audioRecorder = null
+        
+        // Release processor
+        audioProcessor?.release()
+        audioProcessor = null
+        
+        // Cancel all coroutines in service scope
+        serviceScope.cancel()
+        
+        Log.d(TAG, "Service destroyed, all resources released")
     }
 
     override fun onBind(intent: Intent?): IBinder? = null
@@ -99,14 +131,17 @@ class AudioRecordingService : Service() {
         return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             Notification.Builder(this, "AudioServiceChannel")
                 .setContentTitle("Recording Call")
-                .setContentText("Recording audio for deepfake detection.")
+                .setContentText("Analyzing audio for deepfake detection...")
                 .setSmallIcon(R.drawable.ic_notification)
+                .setOngoing(true)
                 .build()
         } else {
+            @Suppress("DEPRECATION")
             Notification.Builder(this)
                 .setContentTitle("Recording Call")
-                .setContentText("Recording audio for deepfake detection.")
+                .setContentText("Analyzing audio for deepfake detection...")
                 .setSmallIcon(R.drawable.ic_notification)
+                .setOngoing(true)
                 .build()
         }
     }

@@ -6,10 +6,17 @@ import android.content.Intent
 import android.util.Log
 import android.view.accessibility.AccessibilityEvent
 import androidx.core.content.ContextCompat
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
 
 class CallAccessibilityService : AccessibilityService() {
 
+    // Service-scoped coroutine scope for lifecycle management
+    private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private var audioRecorder: AudioRecorder? = null
+    private var audioProcessor: AudioProcessor? = null
 
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
         event?.let {
@@ -33,17 +40,39 @@ class CallAccessibilityService : AccessibilityService() {
 
     private fun startAudioRecording() {
         val context = applicationContext
-        val audioProcessor = AudioProcessor(context) { isDeepfake ->
-            Log.d("CallAccessibilityService", "Deepfake result: $isDeepfake")
-        }
-        audioRecorder = AudioRecorder(context) { audioData ->
-            audioProcessor.processAudioData(audioData)
-        }
+        
+        // Create processor with service scope
+        audioProcessor = AudioProcessor(
+            context = context,
+            phoneNumber = "Accessibility Call",
+            onResult = { isDeepfake ->
+                Log.d("CallAccessibilityService", "Deepfake result: $isDeepfake")
+            },
+            externalScope = serviceScope
+        )
+        
+        // Create recorder with service scope
+        audioRecorder = AudioRecorder(
+            context = context,
+            onAudioData = { audioData ->
+                audioProcessor?.processAudioData(audioData)
+            },
+            externalScope = serviceScope
+        )
         audioRecorder?.startRecording()
     }
 
     private fun stopAudioRecording() {
         audioRecorder?.stopRecording()
         audioRecorder = null
+        audioProcessor?.release()
+        audioProcessor = null
+    }
+    
+    override fun onDestroy() {
+        super.onDestroy()
+        stopAudioRecording()
+        serviceScope.cancel()
+        Log.d("CallAccessibilityService", "Service destroyed, resources released")
     }
 }

@@ -1,10 +1,4 @@
 package com.example.deepfakecalldetector
 
-import retrofit2.Call
-import retrofit2.http.Body
-import retrofit2.http.POST
-
-fun interface DeepfakeApiService {
-    @POST("detect")
-    fun detectDeepfake(@Body request: AudioRequest): Call<DeepfakeResponse>
-}
+// Data class to represent the response from the API
+data class DeepfakeResponse(val isDeepfake: Boolean)

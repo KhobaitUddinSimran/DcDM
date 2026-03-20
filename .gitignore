@@ -6,9 +6,9 @@ build/
 # Android
 .idea/
 *.iml
+local.properties
 *.apk
 *.ap_
-local.properties
 
 # Kotlin
 *.kt.bak
@@ -21,6 +21,9 @@ local.properties
 *.iws
 *.ipr
 .DS_Store
+.vscode/
+*.swp
+*.swo
 
 # OS specific
 Thumbs.db
@@ -47,3 +50,12 @@ secrets/
 *.keystore
 *.p12
 *.pem
+
+# Runtime/Debugging
+*.hprof
+java_pid*.hprof
+
+# Test files
+test_*.wav
+test_*.mp3
+test_speech.wav

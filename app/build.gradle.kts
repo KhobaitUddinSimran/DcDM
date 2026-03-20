@@ -1,7 +1,11 @@
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.android)
+    alias(libs.plugins.google.services)
 }
+
+import java.io.FileInputStream
+import java.util.Properties
 
 android {
     namespace = "com.example.deepfakecalldetector"
@@ -18,15 +22,34 @@ android {
         vectorDrawables {
             useSupportLibrary = true
         }
+        
+        // API Configuration - loaded from local.properties for security
+        val localPropertiesFile = File(rootProject.projectDir, "local.properties")
+        if (localPropertiesFile.exists()) {
+            val properties = Properties()
+            properties.load(FileInputStream(localPropertiesFile))
+            
+            // HuggingFace Space URL (FREE - Wav2Vec2 model)
+            // Add HF_SPACE_URL=https://your-username-dcdm-deepfake-api.hf.space to local.properties
+            buildConfigField("String", "HF_SPACE_URL", "\"${properties.getProperty("HF_SPACE_URL", "")}\"")
+        } else {
+            buildConfigField("String", "HF_SPACE_URL", "\"\"")
+        }
     }
 
     buildTypes {
-        release {
+        debug {
             isMinifyEnabled = false
+            buildConfigField("Boolean", "DEBUG_MODE", "true")
+        }
+        release {
+            isMinifyEnabled = true
+            isShrinkResources = true
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"
             )
+            buildConfigField("Boolean", "DEBUG_MODE", "false")
         }
     }
     compileOptions {
@@ -38,6 +61,7 @@ android {
     }
     buildFeatures {
         compose = true
+        buildConfig = true
     }
     composeOptions {
         kotlinCompilerExtensionVersion = "1.5.1"
@@ -52,10 +76,12 @@ dependencies {
     implementation("androidx.compose.ui:ui:1.5.2")
     implementation("androidx.compose.material:material:1.5.2")
     implementation("androidx.compose.ui:ui-tooling-preview:1.5.2")
-    implementation("androidx.lifecycle:lifecycle-runtime-ktx:2.6.2")
-    implementation("androidx.activity:activity-compose:1.8.0")
-    implementation("androidx.navigation:navigation-compose:2.4.0-alpha10")
-    implementation("androidx.compose.material3:material3:1.0.0-alpha01")
+    implementation("androidx.lifecycle:lifecycle-runtime-ktx:2.7.0")
+    implementation("androidx.lifecycle:lifecycle-viewmodel-compose:2.7.0")
+    implementation("androidx.lifecycle:lifecycle-runtime-compose:2.7.0")
+    implementation("androidx.activity:activity-compose:1.8.2")
+    implementation("androidx.navigation:navigation-compose:2.7.6")
+    implementation("androidx.compose.material3:material3:1.2.0")
 
     implementation("androidx.compose.material:material-icons-extended:1.5.2")
 
@@ -65,10 +91,28 @@ dependencies {
 
     // Kotlin coroutines for background tasks
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.7.3")
+    
+    // Retrofit for API calls
     implementation("com.squareup.retrofit2:retrofit:2.9.0")
     implementation("com.squareup.retrofit2:converter-gson:2.9.0")
-    implementation ("com.squareup.retrofit2:retrofit:2.9.0")
-    implementation ("com.squareup.retrofit2:converter-gson:2.9.0")
+    
+    // OkHttp logging interceptor for debugging API calls
+    implementation("com.squareup.okhttp3:logging-interceptor:4.12.0")
+    
+    // Firebase BoM (Bill of Materials)
+    implementation(platform("com.google.firebase:firebase-bom:33.7.0"))
+    
+    // Firebase Authentication
+    implementation("com.google.firebase:firebase-auth-ktx")
+    
+    // Firebase Firestore (for storing detection history)
+    implementation("com.google.firebase:firebase-firestore-ktx")
+    
+    // Firebase Analytics
+    implementation("com.google.firebase:firebase-analytics-ktx")
+    
+    // Google Sign-In
+    implementation("com.google.android.gms:play-services-auth:21.0.0")
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.lifecycle.runtime.ktx)
     implementation(libs.androidx.activity.compose)

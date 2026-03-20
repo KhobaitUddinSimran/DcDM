@@ -1,16 +1,24 @@
 package com.example.deepfakecalldetector
 
-data class AudioRequest(val audioData: ByteArray) {
-    override fun equals(other: Any?): Boolean {
-        if (this === other) return true
-        if (javaClass != other?.javaClass) return false
+import android.util.Base64
 
-        other as AudioRequest
-
-        return audioData.contentEquals(other.audioData)
-    }
-
-    override fun hashCode(): Int {
-        return audioData.contentHashCode()
+/**
+ * Request model for deepfake detection API.
+ * Audio data is encoded as Base64 string for proper JSON transmission.
+ */
+data class AudioRequest(
+    val audioData: String, // Base64 encoded audio data
+    val sampleRate: Int = 16000,
+    val format: String = "pcm_16bit"
+) {
+    companion object {
+        /**
+         * Create an AudioRequest from raw audio bytes.
+         * Converts ByteArray to Base64 encoded string.
+         */
+        fun fromBytes(audioBytes: ByteArray): AudioRequest {
+            val base64Audio = Base64.encodeToString(audioBytes, Base64.NO_WRAP)
+            return AudioRequest(audioData = base64Audio)
+        }
     }
 }

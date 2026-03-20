@@ -3,7 +3,9 @@ package com.example.deepfakecalldetector
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -18,6 +20,8 @@ import androidx.compose.ui.unit.sp
 
 @Composable
 fun WelcomeScreenContent(onNavigateToLogin: (String) -> Unit) {
+    val scrollState = rememberScrollState()
+    
     Box(
         modifier = Modifier
             .fillMaxSize()
@@ -26,7 +30,8 @@ fun WelcomeScreenContent(onNavigateToLogin: (String) -> Unit) {
     ) {
         Column(
             modifier = Modifier
-                .padding(16.dp),
+                .padding(16.dp)
+                .verticalScroll(scrollState),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(20.dp)
         ) {
@@ -53,33 +58,17 @@ fun WelcomeScreenContent(onNavigateToLogin: (String) -> Unit) {
                 textAlign = TextAlign.Center
             )
 
-            // Admin Login Button
+            // Login Button
             Button(
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(50.dp),
-                onClick = { onNavigateToLogin("login/admin") },
+                onClick = { onNavigateToLogin("login") },
                 colors = ButtonDefaults.buttonColors(containerColor = Color.Black),
                 shape = RoundedCornerShape(22.dp)
             ) {
                 Text(
-                    text = "Admin Log in",
-                    color = Color.White,
-                    fontSize = 16.sp
-                )
-            }
-
-            // Employee Login Button
-            Button(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(50.dp),
-                onClick = { onNavigateToLogin("login/employee") },
-                colors = ButtonDefaults.buttonColors(containerColor = Color.Black),
-                shape = RoundedCornerShape(22.dp)
-            ) {
-                Text(
-                    text = "Employee Log in",
+                    text = "Log in",
                     color = Color.White,
                     fontSize = 16.sp
                 )
