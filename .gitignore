@@ -1,15 +1,49 @@
+# Gradle
+.gradle/
+build/
+.gradletasknamecache
+
+# Android
+.idea/
 *.iml
-.gradle
-/local.properties
-/.idea/caches
-/.idea/libraries
-/.idea/modules.xml
-/.idea/workspace.xml
-/.idea/navEditor.xml
-/.idea/assetWizardSettings.xml
-.DS_Store
-/build
-/captures
-.externalNativeBuild
-.cxx
+*.apk
+*.ap_
 local.properties
+
+# Kotlin
+*.kt.bak
+
+# Build outputs
+*.jar
+*.aar
+
+# IDE
+*.iws
+*.ipr
+.DS_Store
+
+# OS specific
+Thumbs.db
+.AppleDouble
+
+# Environment
+.env
+.env.local
+
+# Logs
+*.log
+logs/
+
+# Dependencies
+node_modules/
+vendor/
+
+# Secrets
+secrets/
+.secrets
+
+# Certificates
+*.jks
+*.keystore
+*.p12
+*.pem
