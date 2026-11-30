@@ -31,6 +31,7 @@ Thumbs.db
 
 # Environment
 .env
+.env.*
 .env.local
 
 # Logs
@@ -45,11 +46,14 @@ vendor/
 secrets/
 .secrets
 
-# Certificates
+# Certificates and signing keys
 *.jks
 *.keystore
 *.p12
 *.pem
+
+# Firebase project configuration
+google-services.json
 
 # Runtime/Debugging
 *.hprof
